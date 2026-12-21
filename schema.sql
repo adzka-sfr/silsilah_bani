@@ -4,28 +4,57 @@ CREATE DATABASE IF NOT EXISTS silsilah_bani
 
 USE silsilah_bani;
 
-CREATE TABLE IF NOT EXISTS family_members (
+CREATE TABLE IF NOT EXISTS persons (
 	id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 	full_name VARCHAR(160) NOT NULL,
+	nickname VARCHAR(60) NULL,
 	gender ENUM('L', 'P') NOT NULL,
 	birth_date DATE NULL,
+	birth_place VARCHAR(120) NULL,
+	is_deceased TINYINT(1) NOT NULL DEFAULT 0,
 	death_date DATE NULL,
+	burial_place VARCHAR(160) NULL,
 	father_id BIGINT UNSIGNED NULL,
 	mother_id BIGINT UNSIGNED NULL,
-	spouse_id BIGINT UNSIGNED NULL,
-	birth_place VARCHAR(120) NULL,
+	birth_order TINYINT UNSIGNED NULL,
+	occupation VARCHAR(120) NULL,
+	city VARCHAR(120) NULL,
 	notes TEXT NULL,
+	photo_version INT UNSIGNED NULL,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	PRIMARY KEY (id),
-	KEY idx_family_members_name (full_name),
-	KEY idx_family_members_father (father_id),
-	KEY idx_family_members_mother (mother_id),
-	KEY idx_family_members_spouse (spouse_id),
-	CONSTRAINT fk_family_members_father FOREIGN KEY (father_id)
-		REFERENCES family_members (id) ON DELETE SET NULL ON UPDATE CASCADE,
-	CONSTRAINT fk_family_members_mother FOREIGN KEY (mother_id)
-		REFERENCES family_members (id) ON DELETE SET NULL ON UPDATE CASCADE,
-	CONSTRAINT fk_family_members_spouse FOREIGN KEY (spouse_id)
-		REFERENCES family_members (id) ON DELETE SET NULL ON UPDATE CASCADE
+	KEY idx_persons_name (full_name),
+	CONSTRAINT fk_persons_father FOREIGN KEY (father_id)
+		REFERENCES persons (id) ON DELETE SET NULL ON UPDATE CASCADE,
+	CONSTRAINT fk_persons_mother FOREIGN KEY (mother_id)
+		REFERENCES persons (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS marriages (
+	id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+	person1_id BIGINT UNSIGNED NOT NULL,
+	person2_id BIGINT UNSIGNED NOT NULL,
+	status ENUM('menikah', 'cerai') NOT NULL DEFAULT 'menikah',
+	marriage_date DATE NULL,
+	PRIMARY KEY (id),
+	UNIQUE KEY uq_marriages_pair (person1_id, person2_id),
+	CONSTRAINT fk_marriages_person1 FOREIGN KEY (person1_id)
+		REFERENCES persons (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	CONSTRAINT fk_marriages_person2 FOREIGN KEY (person2_id)
+		REFERENCES persons (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS person_photos (
+	person_id BIGINT UNSIGNED NOT NULL,
+	data MEDIUMBLOB NOT NULL,
+	PRIMARY KEY (person_id),
+	CONSTRAINT fk_person_photos_person FOREIGN KEY (person_id)
+		REFERENCES persons (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS app_meta (
+	name VARCHAR(40) NOT NULL,
+	value VARCHAR(120) NOT NULL,
+	PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
