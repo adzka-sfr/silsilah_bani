@@ -130,6 +130,13 @@ function asset(string $path): string
 
     <dialog class="modal" id="form-dialog" aria-labelledby="form-title"></dialog>
     <dialog class="modal modal-small" id="confirm-dialog" aria-labelledby="confirm-title"></dialog>
+    <dialog class="lightbox" id="photo-dialog" aria-labelledby="photo-caption">
+        <form method="dialog">
+            <button class="icon-btn" aria-label="Tutup foto"><span data-icon="close"></span></button>
+            <img alt="">
+            <p id="photo-caption"></p>
+        </form>
+    </dialog>
     <dialog class="modal modal-small" id="login-dialog" aria-labelledby="login-title">
         <form method="dialog">
             <div class="modal-body">

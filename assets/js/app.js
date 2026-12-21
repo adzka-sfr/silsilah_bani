@@ -166,7 +166,9 @@ function openPerson(id) {
     drawer.innerHTML = `
         <header class="drawer-head">
             <button type="button" class="icon-btn" data-action="close" aria-label="Tutup detail">${icon('close')}</button>
-            ${avatar(p, 'avatar-xl')}
+            ${p.photo
+        ? `<button type="button" class="avatar-zoom" data-zoom-photo aria-label="Lihat foto ${esc(p.name)} lebih besar">${avatar(p, 'avatar-xl')}<span class="zoom-badge">${icon('search')}</span></button>`
+        : avatar(p, 'avatar-xl')}
             <h2>${p.deceased ? `<em>${lateTitle(p)}</em> ` : ''}${esc(p.name)}</h2>
             <p>${esc([p.nickname && `“${p.nickname}”`, `Generasi ${model.generation.get(id)}`, age !== null && (p.deceased ? `wafat usia ${age} tahun` : `${age} tahun`)].filter(Boolean).join(' · '))}</p>
         </header>
@@ -293,6 +295,22 @@ window.addEventListener('hashchange', () => {
     if (location.hash.slice(1) !== view) { closeDrawer(); go(location.hash.slice(1)); }
 });
 
+/* ---------- Foto besar ---------- */
+
+const photoDialog = $('#photo-dialog');
+
+function showPhoto(id) {
+    const p = model.people.get(id);
+    if (!p?.photo) return;
+    const image = photoDialog.querySelector('img');
+    image.src = `photo.php?id=${p.id}&v=${p.photo}`;
+    image.alt = `Foto ${p.name}`;
+    $('#photo-caption').textContent = [p.deceased && lateTitle(p), p.name].filter(Boolean).join(' ');
+    photoDialog.showModal();
+}
+// Klik di mana saja (termasuk latar gelap) menutup foto.
+photoDialog.addEventListener('click', () => photoDialog.close());
+
 /* ---------- Admin ---------- */
 
 const loginDialog = $('#login-dialog');
@@ -379,6 +397,8 @@ document.addEventListener('click', (event) => {
             tree.center(selected, { offsetX: drawerWidth() });
         }
     }
+
+    if (event.target.closest('[data-zoom-photo]')) showPhoto(selected);
 
     const add = event.target.closest('[data-add]');
     if (add) addRelative(add.dataset.add);

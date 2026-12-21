@@ -1,22 +1,8 @@
 // Formulir tambah/ubah anggota.
 import { createCombobox } from './combobox.js';
+import { cropPhoto } from './crop.js';
 import { partnersOf, descendantsOf, todayIso } from './model.js';
 import { avatar, esc, icon, paintIcons, toast } from './util.js';
-
-const PHOTO_SIZE = 400;
-
-// Potong persegi di tengah lalu kecilkan sebelum dikirim.
-async function resizePhoto(file) {
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const side = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(PHOTO_SIZE, side);
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85);
-}
 
 export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
     let dirty = false;
@@ -180,9 +166,12 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
         };
         form.querySelector('[data-photo]').addEventListener('change', async (event) => {
             const file = event.target.files[0];
+            event.target.value = ''; // supaya berkas yang sama bisa dipilih lagi
             if (!file) return;
             try {
-                photo = await resizePhoto(file);
+                const cropped = await cropPhoto(file);
+                if (!cropped) return;
+                photo = cropped;
                 removeButton.hidden = false;
                 dirty = true;
                 paintPreview();
