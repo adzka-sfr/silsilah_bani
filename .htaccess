@@ -1,0 +1,3 @@
+RewriteEngine On
+RewriteRule ^(\.git|lib|tools|backup)(/|$) - [F]
+RewriteRule ^(schema\.sql|\.gitignore)$ - [F]

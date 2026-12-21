@@ -2,13 +2,18 @@
 
 function db_connect(): PDO
 {
-    $host = getenv('DB_HOST') ?: 'localhost';
-    $name = getenv('DB_NAME') ?: 'silsilah_bani';
+    // Di hosting, pengaturan dibaca dari db-config.php di luar folder web agar tidak terhapus saat deploy.
+    $file = dirname(__DIR__, 2) . '/db-config.php';
+    $config = is_file($file) ? require $file : [];
+    $setting = fn (string $key, string $default) => $config[$key] ?? (getenv($key) ?: $default);
+
+    $host = $setting('DB_HOST', 'localhost');
+    $name = $setting('DB_NAME', 'silsilah_bani');
 
     $pdo = new PDO(
         "mysql:host={$host};dbname={$name};charset=utf8mb4",
-        getenv('DB_USER') ?: 'root',
-        getenv('DB_PASSWORD') ?: '',
+        $setting('DB_USER', 'root'),
+        $setting('DB_PASSWORD', ''),
         [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
