@@ -50,3 +50,29 @@ function demo_data(): array
 
     return ['members' => $members, 'marriages' => $marriages];
 }
+
+/** Contoh buku kas untuk mode "lihat contoh". Tanggalnya dihitung mundur dari hari ini. */
+function demo_cash(): array
+{
+    // hari lalu, masuk/keluar, jumlah, keterangan, kategori, dari/untuk
+    $rows = [
+        [200, 'masuk', 1500000, 'Saldo awal kas keluarga', 'Saldo awal', null],
+        [170, 'masuk', 100000, 'Iuran bulanan', 'Iuran', 'Keluarga Bp. Bambang'],
+        [170, 'masuk', 100000, 'Iuran bulanan', 'Iuran', 'Keluarga Bp. Joko'],
+        [150, 'keluar', 450000, 'Konsumsi pertemuan keluarga', 'Konsumsi', 'Katering Bu Ratna'],
+        [120, 'masuk', 500000, 'Sumbangan untuk acara haul', 'Donasi', 'Hamba Allah'],
+        [95, 'keluar', 750000, 'Santunan keluarga yang sakit', 'Santunan', 'Bp. Sutrisno'],
+        [60, 'masuk', 200000, 'Iuran bulanan', 'Iuran', 'Dua keluarga'],
+        [30, 'keluar', 300000, 'Perlengkapan haul', 'Haul', null],
+        [7, 'masuk', 100000, 'Iuran bulanan', 'Iuran', 'Keluarga Bp. Agus'],
+    ];
+    $entries = [];
+    foreach ($rows as $index => [$daysAgo, $kind, $amount, $description, $category, $party]) {
+        $entries[] = [
+            'id' => $index + 1, 'entry_date' => date('Y-m-d', strtotime("-$daysAgo days")), 'kind' => $kind,
+            'amount' => $amount, 'description' => $description, 'category' => $category, 'party' => $party,
+        ];
+    }
+
+    return $entries;
+}

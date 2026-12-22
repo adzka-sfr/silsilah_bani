@@ -38,7 +38,7 @@ function table_exists(PDO $pdo, string $table): bool
 function schema_is_current(PDO $pdo): bool
 {
     return table_exists($pdo, 'app_meta')
-        && $pdo->query("SELECT value FROM app_meta WHERE name = 'schema_version'")->fetchColumn() === '3';
+        && $pdo->query("SELECT value FROM app_meta WHERE name = 'schema_version'")->fetchColumn() === '4';
 }
 
 /**
@@ -80,7 +80,7 @@ function ensure_schema(PDO $pdo): void
                  FROM family_members WHERE spouse_id IS NOT NULL AND spouse_id <> id'
             );
         }
-        $pdo->exec("REPLACE INTO app_meta (name, value) VALUES ('schema_version', '3')");
+        $pdo->exec("REPLACE INTO app_meta (name, value) VALUES ('schema_version', '4')");
         $pdo->commit();
     } finally {
         if ($pdo->inTransaction()) {

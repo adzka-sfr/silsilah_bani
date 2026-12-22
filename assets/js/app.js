@@ -2,16 +2,18 @@ import { buildModel, parentsOf, partnersOf, siblingsOf, ancestorsOf } from './mo
 import { TreeView } from './tree.js';
 import { createForm } from './form.js';
 import { createCombobox } from './combobox.js';
+import { createCash } from './kas.js';
 import { pair, renderHaul, renderMembers, renderRelations, starterActions, upcomingEvents } from './views.js';
 import { ageOf, avatar, esc, formatDate, icon, lateTitle, paintIcons, toast } from './util.js';
 
 const $ = (selector) => document.querySelector(selector);
 const app = JSON.parse($('#app-data').textContent);
-const VIEWS = ['pohon', 'anggota', 'haul', 'hubungan'];
+const VIEWS = ['pohon', 'anggota', 'haul', 'kas', 'hubungan'];
 
 if (app.masked) document.body.classList.add('is-masked');
 
 let model = buildModel(app);
+let cash = app.cash || [];
 let view = 'pohon';
 let selected = null;
 let focusId = null;
@@ -67,12 +69,15 @@ async function request(payload) {
         const result = await response.json();
         if (result.ok && result.members) {
             model = buildModel(result);
+            cash = result.cash || cash;
         }
         return result;
     } catch {
         return { ok: false, error: 'Server tidak bisa dihubungi. Pastikan Apache dan MySQL menyala.' };
     }
 }
+
+const kas = createCash({ getCash: () => cash, isAdmin: app.admin, request, refresh, confirm });
 
 const openForm = createForm({
     dialog: $('#form-dialog'),
@@ -263,6 +268,7 @@ function renderView() {
     if (view === 'pohon') drawTree();
     if (view === 'anggota') renderMembers($('#view-anggota'), model);
     if (view === 'haul') renderHaul($('#view-haul'), model);
+    if (view === 'kas') kas.render($('#view-kas'));
     if (view === 'hubungan') renderRelations($('#view-hubungan'), model);
 }
 

@@ -4,6 +4,7 @@ require __DIR__ . '/lib/http.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/demo.php';
 require __DIR__ . '/lib/privacy.php';
+require __DIR__ . '/lib/cash.php';
 
 $nonce = base64_encode(random_bytes(16));
 send_security_headers($nonce);
@@ -16,15 +17,18 @@ if (empty($_SESSION['csrf_token'])) {
 
 $isDemo = isset($_GET['contoh']);
 $data = ['members' => [], 'marriages' => []];
+$cash = [];
 $databaseError = false;
 $isAdmin = false; // mode contoh selalu hanya-lihat
 
 if ($isDemo) {
     $data = demo_data();
+    $cash = demo_cash();
 } else {
     try {
         $pdo = db_connect();
         $data = fetch_data($pdo);
+        $cash = fetch_cash($pdo);
         $isAdmin = is_admin($pdo);
         if (!$isAdmin) {
             $data = mask_for_public($data);
@@ -41,6 +45,7 @@ $appData = [
     'admin' => $isAdmin,
     'masked' => !$isAdmin && !$isDemo, // data pribadi disamarkan untuk pengunjung
     'databaseError' => $databaseError,
+    'cash' => $cash,
 ] + $data;
 
 /** Tambahkan waktu ubah berkas supaya browser tidak memakai versi lama. */
@@ -87,6 +92,7 @@ function asset(string $path): string
             <a href="#pohon" data-view="pohon"><span data-icon="tree"></span>Pohon</a>
             <a href="#anggota" data-view="anggota"><span data-icon="people"></span>Anggota</a>
             <a href="#haul" data-view="haul"><span data-icon="calendar"></span>Haul</a>
+            <a href="#kas" data-view="kas"><span data-icon="wallet"></span>Kas</a>
             <a href="#hubungan" data-view="hubungan"><span data-icon="link"></span>Hubungan</a>
         </nav>
 
@@ -134,12 +140,14 @@ function asset(string $path): string
 
         <section class="view view-page" id="view-anggota" aria-label="Daftar anggota" hidden></section>
         <section class="view view-page" id="view-haul" aria-label="Haul keluarga" hidden></section>
+        <section class="view view-page" id="view-kas" aria-label="Kas keluarga" hidden></section>
         <section class="view view-page" id="view-hubungan" aria-label="Cek hubungan keluarga" hidden></section>
     </main>
 
     <aside class="drawer" id="drawer" aria-label="Detail anggota" hidden></aside>
 
     <dialog class="modal" id="form-dialog" aria-labelledby="form-title"></dialog>
+    <dialog class="modal modal-small" id="cash-dialog" aria-labelledby="cash-title"></dialog>
     <dialog class="modal modal-small" id="confirm-dialog" aria-labelledby="confirm-title"></dialog>
     <dialog class="lightbox" id="photo-dialog" aria-labelledby="photo-caption">
         <form method="dialog">

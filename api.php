@@ -3,6 +3,7 @@ require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/http.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/input.php';
+require __DIR__ . '/lib/cash.php';
 send_security_headers();
 start_session();
 
@@ -335,12 +336,18 @@ try {
                 throw new InputError('Anggota tidak ditemukan. Muat ulang halaman.');
             }
             break;
+        case 'cash_save':
+            $id = save_cash($pdo, $input);
+            break;
+        case 'cash_delete':
+            $id = delete_cash($pdo, $input);
+            break;
         default:
             throw new InputError('Aksi tidak dikenal.');
     }
 
     $pdo->commit();
-    respond(['ok' => true, 'id' => $id] + fetch_data($pdo));
+    respond(['ok' => true, 'id' => $id] + fetch_data($pdo) + ['cash' => fetch_cash($pdo)]);
 } catch (InputError $error) {
     if ($pdo && $pdo->inTransaction()) {
         $pdo->rollBack();
