@@ -1,78 +1,19 @@
 <?php
 require __DIR__ . '/lib/db.php';
+require __DIR__ . '/lib/http.php';
 require __DIR__ . '/lib/auth.php';
+require __DIR__ . '/lib/input.php';
+send_security_headers();
 start_session();
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-
-/** Kesalahan yang pesannya aman ditampilkan ke pengguna. */
-class InputError extends RuntimeException
-{
-    public ?string $field;
-
-    public function __construct(string $message, ?string $field = null)
-    {
-        parent::__construct($message);
-        $this->field = $field;
-    }
-}
 
 function respond(array $payload, int $status = 200): void
 {
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-function text_length(string $value): int
-{
-    return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
-}
-
-function read_text(array $input, string $key, int $max, string $label): ?string
-{
-    $value = $input[$key] ?? '';
-    if (!is_string($value)) {
-        throw new InputError("$label tidak valid.", $key);
-    }
-    $value = trim($value);
-    if (text_length($value) > $max) {
-        throw new InputError("$label maksimal $max karakter.", $key);
-    }
-
-    return $value === '' ? null : $value;
-}
-
-function read_date(array $input, string $key, string $label): ?string
-{
-    $value = read_text($input, $key, 10, $label);
-    if ($value === null) {
-        return null;
-    }
-    $date = DateTime::createFromFormat('!Y-m-d', $value);
-    if (!$date || $date->format('Y-m-d') !== $value) {
-        throw new InputError("$label tidak valid.", $key);
-    }
-    if ($date > new DateTime('tomorrow')) {
-        throw new InputError("$label tidak boleh di masa depan.", $key);
-    }
-
-    return $value;
-}
-
-function read_id(array $input, string $key): ?int
-{
-    $value = $input[$key] ?? null;
-    if ($value === null || $value === '') {
-        return null;
-    }
-    $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($id === false) {
-        throw new InputError('Pilihan hubungan keluarga tidak valid.', $key);
-    }
-
-    return $id;
 }
 
 /** Tidak boleh ada orang yang menjadi leluhur bagi dirinya sendiri. */
@@ -103,19 +44,92 @@ function assert_no_cycle(PDO $pdo): void
     }
 }
 
-/** Mengubah data URL foto menjadi byte JPEG yang sudah diperiksa. */
-function read_photo(string $dataUrl): string
+/**
+ * Menolak hubungan yang mustahil supaya pohon tidak rusak: pasangan yang masih sedarah garis lurus atau
+ * bersaudara, anak yang lahir sebelum orang tuanya, atau lahir setelah ibunya wafat.
+ * Yang diperiksa hanya hubungan yang bisa berubah akibat penyimpanan ini (orang tersebut dan keturunannya),
+ * jadi data lama yang janggal tidak menghalangi pengubahan orang lain.
+ */
+function assert_family_rules(PDO $pdo, int $id): void
 {
-    $prefix = 'data:image/jpeg;base64,';
-    $binary = strncmp($dataUrl, $prefix, strlen($prefix)) === 0
-        ? base64_decode(substr($dataUrl, strlen($prefix)), true)
-        : false;
-    $info = $binary === false ? false : @getimagesizefromstring($binary);
-    if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] > 1000 || $info[1] > 1000 || strlen($binary) > 500000) {
-        throw new InputError('Foto tidak valid atau terlalu besar.', 'photo');
+    $people = [];
+    $children = [];
+    foreach ($pdo->query('SELECT id, full_name, birth_date, death_date, father_id, mother_id FROM persons') as $row) {
+        $people[(int) $row['id']] = $row;
+    }
+    $parentsOf = fn (int $x): array => array_values(array_filter([(int) $people[$x]['father_id'], (int) $people[$x]['mother_id']]));
+    foreach ($people as $x => $person) {
+        foreach ($parentsOf($x) as $parentId) {
+            $children[$parentId][] = $x;
+        }
     }
 
-    return $binary;
+    // Orang ini dan seluruh keturunannya: hanya merekalah yang hubungannya bisa berubah.
+    $affected = [$id => true];
+    for ($queue = [$id]; $queue;) {
+        foreach ($children[array_pop($queue)] ?? [] as $kid) {
+            if (!isset($affected[$kid])) {
+                $affected[$kid] = true;
+                $queue[] = $kid;
+            }
+        }
+    }
+
+    $ancestors = function (int $x) use ($parentsOf): array {
+        $found = [];
+        for ($queue = $parentsOf($x); $queue;) {
+            $current = array_pop($queue);
+            if (!isset($found[$current])) {
+                $found[$current] = true;
+                array_push($queue, ...$parentsOf($current));
+            }
+        }
+
+        return $found;
+    };
+
+    foreach ($people as $childId => $child) {
+        foreach ([['father_id', 'ayahnya'], ['mother_id', 'ibunya']] as [$column, $role]) {
+            $parentId = (int) $child[$column];
+            if (!$parentId || ($childId !== $id && $parentId !== $id)) {
+                continue;
+            }
+            $parent = $people[$parentId];
+            $names = $child['full_name'] . ' dan ' . $role . ' (' . $parent['full_name'] . ')';
+            if ($child['birth_date'] && $parent['birth_date'] && $child['birth_date'] <= $parent['birth_date']) {
+                throw new InputError("Tanggal lahir tidak masuk akal: $names. Anak harus lahir setelah orang tuanya.", 'birth_date');
+            }
+            if ($child['birth_date'] && $parent['death_date']) {
+                // Anak masih bisa lahir setelah ayahnya wafat (paling lama sekitar 10 bulan), tidak setelah ibunya wafat.
+                $limit = $column === 'father_id' ? date('Y-m-d', strtotime($parent['death_date'] . ' +300 days')) : $parent['death_date'];
+                if ($child['birth_date'] > $limit) {
+                    throw new InputError("Tanggal lahir tidak masuk akal: $names. Anak lahir setelah $role wafat.", 'birth_date');
+                }
+            }
+        }
+    }
+
+    foreach ($pdo->query('SELECT person1_id, person2_id FROM marriages') as $marriage) {
+        [$a, $b] = [(int) $marriage['person1_id'], (int) $marriage['person2_id']];
+        if (!isset($affected[$a]) && !isset($affected[$b])) {
+            continue;
+        }
+        $reason = null;
+        if (isset($ancestors($a)[$b]) || isset($ancestors($b)[$a])) {
+            $reason = 'orang tua dan anak (atau leluhur dan keturunannya)';
+        } elseif (array_intersect($parentsOf($a), $parentsOf($b))) {
+            $reason = 'saudara kandung atau saudara tiri';
+        }
+        if ($reason) {
+            throw new InputError($people[$a]['full_name'] . ' dan ' . $people[$b]['full_name'] . " tidak bisa menjadi pasangan karena mereka $reason.", 'marriages');
+        }
+    }
+}
+
+/** Foto profil: persegi, maksimal 1000 px dan 500 KB. */
+function read_photo(string $dataUrl): string
+{
+    return read_jpeg($dataUrl, 1000, 500000, 'photo', 'Foto tidak valid atau terlalu besar.');
 }
 
 function save_member(PDO $pdo, array $input): int
@@ -246,6 +260,7 @@ function save_member(PDO $pdo, array $input): int
     }
 
     assert_no_cycle($pdo);
+    assert_family_rules($pdo, $id);
 
     return $id;
 }
@@ -272,6 +287,9 @@ try {
         if (admin_password_hash($pdo) === null) {
             throw new InputError('Kata sandi admin belum dibuat. Jalankan tools/set-admin.php di Terminal.');
         }
+        if (login_is_blocked($pdo)) {
+            throw new InputError(LOGIN_BLOCK_MESSAGE, 'password');
+        }
         if (!is_string($password) || !login_admin($pdo, $password)) {
             throw new InputError('Kata sandi salah.', 'password');
         }
@@ -293,6 +311,9 @@ try {
         }
         if (strlen($new) < 8 || strlen($new) > 72) {
             throw new InputError('Kata sandi baru harus 8 sampai 72 karakter.', 'new_password');
+        }
+        if (login_is_blocked($pdo)) {
+            throw new InputError(LOGIN_BLOCK_MESSAGE, 'current_password');
         }
         if (!change_admin_password($pdo, $current, $new)) {
             throw new InputError('Kata sandi saat ini salah.', 'current_password');

@@ -60,6 +60,7 @@
 [hidden] { display: none !important; }
 
 /* Tombol pengubah data hanya untuk admin (server tetap memeriksa ulang). */
+body:not(.is-admin) .admin-only { display: none !important; }
 body:not(.is-admin) :is(#add-button, .quick, [data-action="add"], [data-action="edit"], [data-action="delete"]) { display: none !important; }
 
 body {
@@ -436,6 +437,7 @@ body.drawer-open .tree-hint { display: none; }
 .quick button:hover { background: var(--accent-soft); }
 
 .facts { margin-bottom: 0; }
+.privacy-note { color: var(--muted); font-size: 12px; font-style: italic; }
 .facts div { display: grid; grid-template-columns: 18px 82px 1fr; align-items: start; gap: 8px; padding: 5px 0; font-size: 13px; }
 .facts svg { color: var(--gold); margin-top: 1px; }
 .facts dt { color: var(--muted); }
@@ -551,21 +553,23 @@ legend { width: 100%; margin-bottom: 12px; padding: 0 0 6px; border-bottom: 2px 
 .member-copy strong { display: block; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .member-copy small { display: block; color: var(--muted); font-size: 12px; }
 
-/* ---------- Momen ---------- */
+/* ---------- Haul (peringatan wafat) ---------- */
 
-.month { margin: 26px 0 10px; font-size: 20px; }
 .events { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .event { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
 .event.soon { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .event-date { display: flex; flex-direction: column; align-items: center; flex: none; width: 58px; padding: 6px 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
 .event-date strong { font: 600 24px/1.1 var(--display); }
 .event-haul .event-date { background: var(--surface-2); color: var(--muted); }
-.event-nikah .event-date { background: var(--female-bg); color: var(--female); }
 .event-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
 .event-main strong { display: block; font-size: 14px; }
 .event-main small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .event-when { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .soon .event-when { color: var(--gold-ink); }
+
+/* ---------- Haul ---------- */
+
+.month-sub { margin: 18px 0 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
 
 /* ---------- Hubungan ---------- */
 

@@ -1,13 +1,15 @@
-import { buildModel, parentsOf, partnersOf, siblingsOf, ancestorsOf, ageBetween, todayIso } from './model.js';
+import { buildModel, parentsOf, partnersOf, siblingsOf, ancestorsOf } from './model.js';
 import { TreeView } from './tree.js';
 import { createForm } from './form.js';
 import { createCombobox } from './combobox.js';
-import { pair, renderMembers, renderMoments, renderRelations, starterActions, upcomingEvents } from './views.js';
-import { avatar, esc, formatDate, icon, lateTitle, paintIcons, toast } from './util.js';
+import { pair, renderHaul, renderMembers, renderRelations, starterActions, upcomingEvents } from './views.js';
+import { ageOf, avatar, esc, formatDate, icon, lateTitle, paintIcons, toast } from './util.js';
 
 const $ = (selector) => document.querySelector(selector);
 const app = JSON.parse($('#app-data').textContent);
-const VIEWS = ['pohon', 'anggota', 'momen', 'hubungan'];
+const VIEWS = ['pohon', 'anggota', 'haul', 'hubungan'];
+
+if (app.masked) document.body.classList.add('is-masked');
 
 let model = buildModel(app);
 let view = 'pohon';
@@ -63,7 +65,9 @@ async function request(payload) {
             body: JSON.stringify(payload),
         });
         const result = await response.json();
-        if (result.ok && result.members) model = buildModel(result);
+        if (result.ok && result.members) {
+            model = buildModel(result);
+        }
         return result;
     } catch {
         return { ok: false, error: 'Server tidak bisa dihubungi. Pastikan Apache dan MySQL menyala.' };
@@ -101,7 +105,7 @@ function drawTree() {
     info.innerHTML = !model.people.size ? '' : focusId
         ? `<span class="pill">${icon('focus')} Cabang ${esc(model.people.get(focusId).name)} <button type="button" data-action="unfocus">Tampilkan semua</button></span>`
         : `<span class="pill"><strong>${model.people.size}</strong> anggota · <strong>${generations}</strong> generasi</span>
-           ${next ? `<a class="pill pill-gold" href="#momen">${icon(next.type === 'haul' ? 'leaf' : 'cake')} ${esc(next.title)} · ${next.days === 0 ? 'hari ini' : `${next.days} hari lagi`}</a>` : ''}`;
+           ${next ? `<a class="pill pill-gold" href="#haul">${icon('leaf')} ${esc(next.title)} · ${next.days === 0 ? 'hari ini' : `${next.days} hari lagi`}</a>` : ''}`;
 
     const empty = $('#tree-empty');
     empty.hidden = model.people.size > 0;
@@ -150,8 +154,8 @@ function openPerson(id) {
     selected = id;
 
     const partners = partnersOf(model, id);
-    const age = p.birth && (!p.deceased || p.death) ? ageBetween(p.birth, p.death || todayIso()) : null;
-    const born = [p.birthPlace, formatDate(p.birth)].filter(Boolean).join(', ');
+    const age = ageOf(p);
+    const born = [p.birthPlace, p.birth ? formatDate(p.birth) : p.birthYear].filter(Boolean).join(', ');
     const died = formatDate(p.death);
     const parents = parentsOf(model, id);
 
@@ -185,6 +189,7 @@ function openPerson(id) {
                 ${fact('pin', 'Domisili', p.city)}
             </dl>
             ${p.notes ? `<blockquote>${esc(p.notes)}</blockquote>` : ''}
+            ${app.masked && !p.deceased ? '<p class="privacy-note">Tanggal dan bulan lahir, domisili, dan catatan orang yang masih hidup disamarkan untuk pengunjung. Usia dihitung dari tahun lahir.</p>' : ''}
             ${relatives('Orang tua', parents, (x) => (model.people.get(x).gender === 'L' ? 'Ayah' : 'Ibu'))}
             ${relatives('Pasangan', partners, (x) => {
         const info = model.partners.get(id).get(x);
@@ -257,7 +262,7 @@ async function removePerson(id) {
 function renderView() {
     if (view === 'pohon') drawTree();
     if (view === 'anggota') renderMembers($('#view-anggota'), model);
-    if (view === 'momen') renderMoments($('#view-momen'), model);
+    if (view === 'haul') renderHaul($('#view-haul'), model);
     if (view === 'hubungan') renderRelations($('#view-hubungan'), model);
 }
 
@@ -266,9 +271,10 @@ function refresh() {
     if (!drawer.hidden && model.people.has(selected)) openPerson(selected);
 }
 
-function go(next) {
-    view = VIEWS.includes(next) ? next : 'pohon';
-    if (location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
+// push: klik menu menambah riwayat; membuka halaman atau tombol Kembali/Maju tidak boleh menambahnya.
+function go(target, { push = true } = {}) {
+    view = VIEWS.includes(target) ? target : 'pohon';
+    if (location.hash !== `#${view}`) history[push ? 'pushState' : 'replaceState'](null, '', `#${view}`);
     for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
     for (const tab of document.querySelectorAll('[data-view]')) {
         if (tab.dataset.view === view) tab.setAttribute('aria-current', 'page');
@@ -289,10 +295,11 @@ function reveal(id) {
     } else openPerson(id);
 }
 
-window.addEventListener('popstate', () => { closeDrawer(); go(location.hash.slice(1)); });
+// "#main" adalah tautan lompat ke isi halaman, bukan pindah menu.
+window.addEventListener('popstate', () => { if (location.hash === '#main') return; closeDrawer(); go(location.hash.slice(1), { push: false }); });
 window.addEventListener('hashchange', () => {
     if (location.hash === '#main') return;
-    if (location.hash.slice(1) !== view) { closeDrawer(); go(location.hash.slice(1)); }
+    if (location.hash.slice(1) !== view) { closeDrawer(); go(location.hash.slice(1), { push: false }); }
 });
 
 /* ---------- Foto besar ---------- */
@@ -467,4 +474,4 @@ window.addEventListener('afterprint', () => tree.printMode(false));
 
 paintIcons(document);
 paintTheme();
-go(location.hash.slice(1));
+go(location.hash.slice(1), { push: false }); // halaman pertama tidak menambah riwayat

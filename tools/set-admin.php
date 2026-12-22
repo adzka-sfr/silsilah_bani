@@ -36,5 +36,7 @@ if (ask_password('Ulangi kata sandi: ') !== $password) {
     exit(1);
 }
 
-set_admin_password(db_connect(), $password);
+$pdo = db_connect();
+set_admin_password($pdo, $password);
+clear_login_failures($pdo, true); // sekalian membuka semua blokir login
 echo "Kata sandi admin tersimpan.\n";

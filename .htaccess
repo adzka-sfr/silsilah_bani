@@ -1,3 +1,6 @@
 RewriteEngine On
 RewriteRule ^(\.git|lib|tools|backup)(/|$) - [F]
 RewriteRule ^(schema\.sql|\.gitignore)$ - [F]
+
+# Daftar isi folder tidak boleh terlihat
+Options -Indexes

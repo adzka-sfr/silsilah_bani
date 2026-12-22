@@ -1,7 +1,13 @@
 <?php
 require __DIR__ . '/lib/db.php';
+require __DIR__ . '/lib/http.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/demo.php';
+require __DIR__ . '/lib/privacy.php';
+
+$nonce = base64_encode(random_bytes(16));
+send_security_headers($nonce);
+header('Cache-Control: no-store');
 start_session();
 
 if (empty($_SESSION['csrf_token'])) {
@@ -20,6 +26,9 @@ if ($isDemo) {
         $pdo = db_connect();
         $data = fetch_data($pdo);
         $isAdmin = is_admin($pdo);
+        if (!$isAdmin) {
+            $data = mask_for_public($data);
+        }
     } catch (PDOException $exception) {
         error_log('silsilah_bani: ' . $exception->getMessage());
         $databaseError = true;
@@ -30,6 +39,7 @@ $appData = [
     'csrf' => $_SESSION['csrf_token'],
     'demo' => $isDemo,
     'admin' => $isAdmin,
+    'masked' => !$isAdmin && !$isDemo, // data pribadi disamarkan untuk pengunjung
     'databaseError' => $databaseError,
 ] + $data;
 
@@ -46,9 +56,10 @@ function asset(string $path): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0f3b34">
+    <meta name="robots" content="noindex, nofollow">
     <title>Silsilah Bani · Pohon Keluarga</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230f3b34'/%3E%3Cg fill='%23e8bf6a'%3E%3Cellipse cx='16' cy='9' rx='4' ry='6'/%3E%3Cellipse cx='16' cy='23' rx='4' ry='6'/%3E%3Cellipse cx='9' cy='16' rx='6' ry='4'/%3E%3Cellipse cx='23' cy='16' rx='6' ry='4'/%3E%3C/g%3E%3C/svg%3E">
-    <script>
+    <script nonce="<?= $nonce ?>">
         try {
             const theme = localStorage.getItem('sb-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
             document.documentElement.dataset.theme = theme;
@@ -75,7 +86,7 @@ function asset(string $path): string
         <nav class="tabs" aria-label="Menu utama">
             <a href="#pohon" data-view="pohon"><span data-icon="tree"></span>Pohon</a>
             <a href="#anggota" data-view="anggota"><span data-icon="people"></span>Anggota</a>
-            <a href="#momen" data-view="momen"><span data-icon="calendar"></span>Momen</a>
+            <a href="#haul" data-view="haul"><span data-icon="calendar"></span>Haul</a>
             <a href="#hubungan" data-view="hubungan"><span data-icon="link"></span>Hubungan</a>
         </nav>
 
@@ -122,7 +133,7 @@ function asset(string $path): string
         </section>
 
         <section class="view view-page" id="view-anggota" aria-label="Daftar anggota" hidden></section>
-        <section class="view view-page" id="view-momen" aria-label="Momen keluarga" hidden></section>
+        <section class="view view-page" id="view-haul" aria-label="Haul keluarga" hidden></section>
         <section class="view view-page" id="view-hubungan" aria-label="Cek hubungan keluarga" hidden></section>
     </main>
 

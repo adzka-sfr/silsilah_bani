@@ -1,4 +1,4 @@
-// Halaman Anggota, Momen, dan Hubungan.
+// Halaman Anggota, Haul, dan Hubungan.
 import { createCombobox } from './combobox.js';
 import { relation } from './kinship.js';
 import { compareSiblings, todayIso } from './model.js';
@@ -69,7 +69,7 @@ export function renderMembers(host, model) {
         const sorters = {
             generasi: (a, b) => model.generation.get(a.id) - model.generation.get(b.id) || compareSiblings(a, b),
             nama: (a, b) => a.name.localeCompare(b.name, 'id'),
-            tua: (a, b) => (a.birth || '9999').localeCompare(b.birth || '9999'),
+            tua: (a, b) => (a.birth || String(a.birthYear || '9999')).localeCompare(b.birth || String(b.birthYear || '9999')),
         };
         const list = people.filter((p) => matches(model, p)).sort(sorters[filters.sort]);
         host.querySelector('.result-count').textContent = `${list.length} orang ditampilkan`;
@@ -124,7 +124,7 @@ function exportCsv(model) {
     setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 }
 
-/* ---------- Momen ---------- */
+/* ---------- Peringatan wafat ---------- */
 
 const DAY = 86400000;
 const monthShort = new Intl.DateTimeFormat('id-ID', { month: 'short' });
@@ -139,82 +139,59 @@ function nextOccurrence(iso) {
     return { date, days: Math.round((date - today) / DAY), count: date.getFullYear() - year };
 }
 
+/** Peringatan wafat setahun ke depan. */
 export function upcomingEvents(model) {
     const events = [];
     for (const p of model.people.values()) {
-        const call = p.nickname || p.name;
-        if (!p.deceased && p.birth) {
-            const next = nextOccurrence(p.birth);
-            events.push({ ...next, type: 'ultah', ids: [p.id], title: p.name, detail: next.count ? `Ulang tahun ke-${next.count}` : 'Hari lahir', message: `Selamat ulang tahun ke-${next.count}, ${call}! Semoga sehat, panjang umur, dan penuh berkah. 🎉` });
-        }
-        if (p.death) {
-            const next = nextOccurrence(p.death);
-            if (next.count > 0) events.push({ ...next, type: 'haul', ids: [p.id], title: `${lateTitle(p)} ${p.name}`, detail: `Mengenang ${next.count} tahun wafat`, message: `Mengingatkan keluarga: ${formatDate(todayIsoOf(next.date))} genap ${next.count} tahun wafatnya ${lateTitle(p)} ${p.name}. Mari kirimkan doa terbaik. 🤲` });
-        }
-        for (const [partnerId, info] of model.partners.get(p.id)) {
-            const partner = model.people.get(partnerId);
-            if (p.id < partnerId && info.date && info.status === 'menikah' && !p.deceased && !partner.deceased) {
-                const next = nextOccurrence(info.date);
-                const names = `${p.nickname || p.name} & ${partner.nickname || partner.name}`;
-                events.push({ ...next, type: 'nikah', ids: [p.id, partnerId], title: names, detail: `Ulang tahun pernikahan ke-${next.count}`, message: `Selamat ulang tahun pernikahan ke-${next.count} untuk ${names}. Semoga selalu rukun dan bahagia. 💐` });
-            }
-        }
+        if (!p.death) continue;
+        const next = nextOccurrence(p.death);
+        if (next.count > 0) events.push({ ...next, ids: [p.id], title: `${lateTitle(p)} ${p.name}`, detail: `Mengenang ${next.count} tahun wafat`, message: `Mengingatkan keluarga: ${formatDate(todayIsoOf(next.date))} genap ${next.count} tahun wafatnya ${lateTitle(p)} ${p.name}. Mari kirimkan doa terbaik. 🤲` });
     }
     return events.sort((a, b) => a.days - b.days);
 }
 
 const todayIsoOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const countdown = (days) => (days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : `${days} hari lagi`);
-let eventType = 'semua';
 
-export function renderMoments(host, model) {
+export function renderHaul(host, model) {
     if (!model.people.size) {
-        host.innerHTML = noData();
+        host.innerHTML = emptyState('Belum ada data', 'Peringatan wafat akan tampil di sini setelah anggota keluarga diisi.', '');
         return;
     }
     const all = upcomingEvents(model);
-    const list = all.filter((event) => eventType === 'semua' || event.type === eventType);
     const months = new Map();
-    for (const event of list) {
+    for (const event of all) {
         const key = monthLong.format(event.date);
         if (!months.has(key)) months.set(key, []);
         months.get(key).push(event);
     }
-    const kinds = { ultah: 'cake', haul: 'leaf', nikah: 'link' };
+
+    const list = [...months].map(([month, events]) => `
+        <h3 class="month-sub">${month}</h3>
+        <ul class="events">${events.map((event) => `
+            <li class="event event-haul ${event.days <= 7 ? 'soon' : ''}">
+                <span class="event-date"><strong>${event.date.getDate()}</strong>${monthShort.format(event.date)}</span>
+                <button type="button" class="event-main" data-person="${event.ids[0]}">
+                    ${avatar(model.people.get(event.ids[0]), 'avatar-sm')}
+                    <span><strong>${esc(event.title)}</strong><small>${icon('leaf')} ${event.detail}</small></span>
+                </button>
+                <span class="event-when">${countdown(event.days)}</span>
+                <button type="button" class="icon-btn" data-copy="${all.indexOf(event)}" title="Salin ucapan" aria-label="Salin ucapan untuk ${esc(event.title)}">${icon('copy')}</button>
+            </li>`).join('')}
+        </ul>`).join('') || `<div class="empty"><span class="empty-mark">${icon('kawung')}</span><h2>Belum ada peringatan wafat</h2><p>Isi tanggal wafat pada data anggota, maka peringatannya akan tampil di sini.</p></div>`;
 
     host.innerHTML = `
     <div class="page page-narrow">
-        <header class="page-head"><div><h1>Momen keluarga</h1><p>Ulang tahun, peringatan wafat, dan hari pernikahan setahun ke depan (kalender Masehi).</p></div></header>
-        <div class="chips" role="group" aria-label="Jenis momen">
-            ${[['semua', 'Semua'], ['ultah', 'Ulang tahun'], ['haul', 'Peringatan wafat'], ['nikah', 'Pernikahan']].map(([key, label]) => `<button type="button" data-type="${key}" aria-pressed="${eventType === key}">${label}</button>`).join('')}
-        </div>
-        ${[...months].map(([month, events]) => `
-            <h2 class="month">${month}</h2>
-            <ul class="events">${events.map((event) => `
-                <li class="event event-${event.type} ${event.days <= 7 ? 'soon' : ''}">
-                    <span class="event-date"><strong>${event.date.getDate()}</strong>${monthShort.format(event.date)}</span>
-                    <button type="button" class="event-main" data-person="${event.ids[0]}">
-                        ${avatar(model.people.get(event.ids[0]), 'avatar-sm')}
-                        <span><strong>${esc(event.title)}</strong><small>${icon(kinds[event.type])} ${event.detail}</small></span>
-                    </button>
-                    <span class="event-when">${countdown(event.days)}</span>
-                    <button type="button" class="icon-btn" data-copy="${all.indexOf(event)}" title="Salin ucapan" aria-label="Salin ucapan untuk ${esc(event.title)}">${icon('copy')}</button>
-                </li>`).join('')}
-            </ul>`).join('') || '<p class="muted">Belum ada momen. Lengkapi tanggal lahir, wafat, atau menikah pada data anggota.</p>'}
+        <header class="page-head"><div><h1>Haul</h1><p>Mengenang wafatnya anggota keluarga. Peringatan setahun ke depan (kalender Masehi).</p></div></header>
+        ${list}
     </div>`;
 
-    host.querySelector('.page').addEventListener('click', async (event) => {
-        const chip = event.target.closest('[data-type]');
+    host.onclick = async (event) => {
         const copy = event.target.closest('[data-copy]');
-        if (chip) {
-            eventType = chip.dataset.type;
-            renderMoments(host, model);
-        }
-        if (copy) {
-            await copyText(all[Number(copy.dataset.copy)].message);
-            toast('Ucapan disalin. Tinggal tempel di grup keluarga.');
-        }
-    });
+        if (!copy) return;
+        await copyText(all[Number(copy.dataset.copy)].message);
+        toast('Ucapan disalin. Tinggal tempel di grup keluarga.');
+    };
 }
 
 /* ---------- Hubungan ---------- */

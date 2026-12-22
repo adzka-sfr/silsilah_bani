@@ -1,9 +1,54 @@
 // Mengubah data mentah dari server menjadi graf keluarga.
 
+/**
+ * Saudara (satu orang tua, termasuk saudara tiri) diurutkan sekali per kelompok, sehingga hasilnya konsisten
+ * walau data tidak lengkap. Aturannya: bila semua saudara punya "Anak ke-", itu yang dipakai; bila tidak,
+ * tetapi semuanya punya tanggal lahir, tanggal lahir yang dipakai; selain itu yang berurutan lebih dulu.
+ * Membandingkan satu per satu (urutan dulu, lalu tanggal) bisa saling bertentangan bila isiannya sebagian.
+ */
+const dateKey = (p) => p.birth || '9999';
+const byDate = (a, b) => (dateKey(a) < dateKey(b) ? -1 : dateKey(a) > dateKey(b) ? 1 : 0);
+const byOrder = (a, b) => (a.birthOrder || 99) - (b.birthOrder || 99);
+
+function rankSiblings(people) {
+    const root = new Map([...people.keys()].map((id) => [id, id]));
+    const find = (id) => {
+        while (root.get(id) !== id) {
+            root.set(id, root.get(root.get(id)));
+            id = root.get(id);
+        }
+        return id;
+    };
+    const kidsOf = new Map();
+    for (const p of people.values()) {
+        for (const parent of [p.fatherId, p.motherId]) {
+            if (parent) kidsOf.set(parent, [...(kidsOf.get(parent) || []), p.id]);
+        }
+    }
+    for (const kids of kidsOf.values()) for (const kid of kids) root.set(find(kid), find(kids[0]));
+
+    const groups = new Map();
+    for (const kids of kidsOf.values()) {
+        for (const kid of kids) {
+            const key = find(kid);
+            if (!groups.has(key)) groups.set(key, new Set());
+            groups.get(key).add(people.get(kid));
+        }
+    }
+    for (const [key, set] of groups) {
+        const members = [...set];
+        const compare = members.every((m) => m.birthOrder) ? (a, b) => byOrder(a, b) || byDate(a, b)
+            : members.every((m) => m.birth) ? (a, b) => byDate(a, b) || byOrder(a, b)
+                : (a, b) => byOrder(a, b) || byDate(a, b);
+        members.sort((a, b) => compare(a, b) || a.id - b.id);
+        members.forEach((m, index) => { m.sibGroup = key; m.sibRank = index; });
+    }
+}
+
 export function compareSiblings(a, b) {
-    if (a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder;
-    if (a.birth && b.birth && a.birth !== b.birth) return a.birth < b.birth ? -1 : 1;
-    return (a.birthOrder || 99) - (b.birthOrder || 99) || a.id - b.id;
+    if (a.sibGroup !== undefined && a.sibGroup === b.sibGroup) return a.sibRank - b.sibRank;
+    // Bukan saudara (mis. daftar semua anggota satu generasi): tanggal lahir, lalu urutan, lalu nomor.
+    return byDate(a, b) || byOrder(a, b) || a.id - b.id;
 }
 
 export function ageBetween(from, to) {
@@ -28,6 +73,8 @@ export function buildModel(data) {
             nickname: row.nickname || '',
             gender: row.gender,
             birth: row.birth_date || '',
+            // Untuk pengunjung, tanggal lahir lengkap disamarkan di server dan hanya tahunnya yang dikirim.
+            birthYear: row.birth_year || (row.birth_date ? Number(row.birth_date.slice(0, 4)) : null),
             birthPlace: row.birth_place || '',
             // Lahir lebih dari 120 tahun lalu dianggap sudah wafat walau belum ditandai.
             deceased: Boolean(Number(row.is_deceased)) || Boolean(row.death_date)
@@ -67,6 +114,7 @@ export function buildModel(data) {
             link(person.fatherId, person.motherId, { status: 'menikah', date: '', recorded: false });
         }
     }
+    rankSiblings(people);
     for (const list of children.values()) list.sort((a, b) => compareSiblings(people.get(a), people.get(b)));
 
     const model = { people, partners, children };

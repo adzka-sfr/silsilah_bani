@@ -50,13 +50,19 @@ const toDate = (iso) => {
 const longDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 export const formatDate = (iso) => (iso ? longDate.format(toDate(iso)) : '');
 
+/** Usia dalam tahun. Bila hanya tahun lahir yang diketahui (tampilan pengunjung), usia dihitung dari selisih tahun. */
+export function ageOf(person) {
+    if (person.birth) return !person.deceased || person.death ? ageBetween(person.birth, person.death || todayIso()) : null;
+    return person.birthYear && !person.deceased ? new Date().getFullYear() - person.birthYear : null;
+}
+
 export function lifeYears(person) {
-    const born = person.birth.slice(0, 4);
+    const born = person.birth ? person.birth.slice(0, 4) : String(person.birthYear || '');
     if (person.deceased) {
         const died = person.death.slice(0, 4);
         return born || died ? `${born || '?'} – ${died || '?'}` : 'Telah wafat';
     }
-    return born ? `${born} · ${ageBetween(person.birth, todayIso())} th` : (person.gender === 'L' ? 'Laki-laki' : 'Perempuan');
+    return born ? `${born} · ${ageOf(person)} th` : (person.gender === 'L' ? 'Laki-laki' : 'Perempuan');
 }
 
 export const lateTitle = (person) => (person.gender === 'L' ? 'Alm.' : 'Almh.');

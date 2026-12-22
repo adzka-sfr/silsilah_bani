@@ -1,7 +1,7 @@
 // Formulir tambah/ubah anggota.
 import { createCombobox } from './combobox.js';
 import { cropPhoto } from './crop.js';
-import { partnersOf, descendantsOf, todayIso } from './model.js';
+import { ancestorsOf, descendantsOf, partnersOf, siblingsOf, todayIso } from './model.js';
 import { avatar, esc, icon, paintIcons, toast } from './util.js';
 
 export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
@@ -27,7 +27,8 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
         dirty = false;
 
         const marriages = person
-            ? partnersOf(model, id).map((partnerId) => ({ partnerId, ...model.partners.get(id).get(partnerId) }))
+            // Ayah-ibu seorang anak digambar berdampingan walau pernikahannya belum dicatat; itu tidak ikut disimpan.
+            ? partnersOf(model, id).map((partnerId) => ({ partnerId, ...model.partners.get(id).get(partnerId) })).filter((m) => m.recorded)
             : (preset.partners || []).map((partnerId) => ({ partnerId, status: 'menikah', date: '' }));
 
         const field = (name, label, value, attrs = '', wide = false) => `
@@ -97,7 +98,7 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
             </div>
             <footer class="modal-foot">
                 <button type="button" class="btn btn-text" data-close>Batal</button>
-                ${person ? '' : '<button type="submit" class="btn btn-soft" value="again">Simpan & tambah lagi</button>'}
+                ${person ? '' : '<button type="button" class="btn btn-soft" data-again>Simpan & tambah lagi</button>'}
                 <button type="submit" class="btn btn-primary" value="save">Simpan</button>
             </footer>
         </form>`;
@@ -106,6 +107,8 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
         const excluded = new Set(id ? [id, ...descendantsOf(model, id)] : []);
         if (linkChild) excluded.add(linkChild);
         const everyone = () => [...model.people.values()];
+        // Orang tua, anak, dan saudara tidak bisa menjadi pasangan; server juga menolaknya.
+        const kin = new Set(id ? [...ancestorsOf(model, id).keys(), ...descendantsOf(model, id), ...siblingsOf(model, id)] : []);
 
         const motherBox = createCombobox(form.querySelector('[data-combo="mother"]'), {
             label: 'Ibu', placeholder: 'Belum diketahui', value: data.motherId || null,
@@ -139,7 +142,7 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
                 label: 'Nama pasangan', placeholder: 'Pilih pasangan', value: marriage.partnerId,
                 getPeople: () => {
                     const gender = new FormData(form).get('gender');
-                    return everyone().filter((p) => p.id !== id && p.gender !== gender
+                    return everyone().filter((p) => p.id !== id && p.gender !== gender && !kin.has(p.id)
                         && !rows.some((row) => row.combo !== combo && row.combo.value === p.id));
                 },
                 onChange: () => { dirty = true; },
@@ -202,8 +205,14 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
             (target instanceof RadioNodeList ? target[0] : target)?.focus?.();
         };
 
+        // Tombol "tambah lagi" bukan tombol submit, supaya Enter di kolom isian memakai "Simpan".
+        let again = false;
+        form.querySelector('[data-again]')?.addEventListener('click', () => { again = true; form.requestSubmit(); });
+
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            const addAnother = again;
+            again = false;
             errorBox.hidden = true;
             const values = Object.fromEntries(new FormData(form));
             if (!values.full_name?.trim()) return fail('Nama wajib diisi.', 'full_name');
@@ -228,7 +237,6 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
             };
             if (photo !== undefined) payload.photo = photo;
 
-            const again = event.submitter?.value === 'again';
             const buttons = form.querySelectorAll('.modal-foot button');
             buttons.forEach((button) => { button.disabled = true; });
             const result = await submit(payload);
@@ -236,7 +244,7 @@ export function createForm({ dialog, getModel, submit, confirm, isDemo }) {
             if (!result.ok) return fail(result.error, result.field);
 
             dirty = false;
-            if (again) {
+            if (addAnother) {
                 // Orang tua tetap terisi supaya mudah memasukkan saudara berikutnya.
                 open({ preset: { fatherId: fatherBox.value, motherId: motherBox.value }, title: 'Tambah anggota berikutnya' });
                 toast(`${values.full_name.trim()} tersimpan.`);

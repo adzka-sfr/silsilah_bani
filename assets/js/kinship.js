@@ -160,6 +160,9 @@ function marriageTerm(model, a, b) {
 export function relation(model, a, b) {
     if (a === b) return { term: 'Orang yang sama', path: [a] };
 
+    // Suami/istri didahulukan: dua orang yang menikah tetap suami-istri walau masih sepupu.
+    if (model.partners.get(a).has(b)) return marriageTerm(model, a, b);
+
     const blood = bloodPath(model, a, b);
     if (blood) return { ...bloodTerm(model, a, b, blood), path: blood.path, lca: blood.lca, blood: true };
 

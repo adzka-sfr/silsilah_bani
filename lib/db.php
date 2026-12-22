@@ -38,11 +38,11 @@ function table_exists(PDO $pdo, string $table): bool
 function schema_is_current(PDO $pdo): bool
 {
     return table_exists($pdo, 'app_meta')
-        && $pdo->query("SELECT value FROM app_meta WHERE name = 'schema_version'")->fetchColumn() === '2';
+        && $pdo->query("SELECT value FROM app_meta WHERE name = 'schema_version'")->fetchColumn() === '3';
 }
 
 /**
- * Membuat tabel versi 2 dan, sekali saja, menyalin isi tabel lama (family_members).
+ * Membuat tabel versi 4 dan, sekali saja, menyalin isi tabel lama (family_members).
  * Tabel lama tidak diubah maupun dihapus.
  */
 function ensure_schema(PDO $pdo): void
@@ -80,7 +80,7 @@ function ensure_schema(PDO $pdo): void
                  FROM family_members WHERE spouse_id IS NOT NULL AND spouse_id <> id'
             );
         }
-        $pdo->exec("REPLACE INTO app_meta (name, value) VALUES ('schema_version', '2')");
+        $pdo->exec("REPLACE INTO app_meta (name, value) VALUES ('schema_version', '3')");
         $pdo->commit();
     } finally {
         if ($pdo->inTransaction()) {
