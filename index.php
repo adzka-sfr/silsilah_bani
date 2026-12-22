@@ -91,9 +91,9 @@ function asset(string $path): string
         <nav class="tabs" aria-label="Menu utama">
             <a href="#pohon" data-view="pohon"><span data-icon="tree"></span>Pohon</a>
             <a href="#anggota" data-view="anggota"><span data-icon="people"></span>Anggota</a>
+            <a href="#hubungan" data-view="hubungan"><span data-icon="link"></span>Hubungan</a>
             <a href="#haul" data-view="haul"><span data-icon="calendar"></span>Haul</a>
             <a href="#kas" data-view="kas"><span data-icon="wallet"></span>Kas</a>
-            <a href="#hubungan" data-view="hubungan"><span data-icon="link"></span>Hubungan</a>
         </nav>
 
         <div class="top-actions">

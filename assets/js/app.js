@@ -8,7 +8,7 @@ import { ageOf, avatar, esc, formatDate, icon, lateTitle, paintIcons, toast } fr
 
 const $ = (selector) => document.querySelector(selector);
 const app = JSON.parse($('#app-data').textContent);
-const VIEWS = ['pohon', 'anggota', 'haul', 'kas', 'hubungan'];
+const VIEWS = ['pohon', 'anggota', 'hubungan', 'haul', 'kas'];
 
 if (app.masked) document.body.classList.add('is-masked');
 
