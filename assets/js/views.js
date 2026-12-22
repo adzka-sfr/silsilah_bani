@@ -250,10 +250,14 @@ export function renderRelations(host, model) {
                 ${pair.a !== pair.b && reverse ? `<p class="muted">Sebaliknya, ${esc(A.nickname || A.name)} adalah <strong>${esc(reverse.term.toLowerCase())}</strong> dari ${esc(B.nickname || B.name)}.</p>` : ''}
             </div>
             <h3>Jalur keluarga</h3>
+            <p class="path-hint" hidden>Geser ke samping untuk melihat seluruh jalur →</p>
             <ol class="path">${found.path.map((id, i) => {
         const p = model.people.get(id);
         return `${step(id, i)}<li><button type="button" data-person="${id}" class="${id === found.lca && found.path.length > 2 ? 'is-lca' : ''}">${avatar(p, 'avatar-sm')}<span>${esc(p.nickname || p.name)}</span>${id === found.lca && found.path.length > 2 ? '<small>titik temu</small>' : ''}</button></li>`;
     }).join('')}</ol>`;
+        // Di layar sempit jalur berupa satu baris yang digeser; petunjuk hanya muncul bila memang terpotong.
+        const path = result.querySelector('.path');
+        result.querySelector('.path-hint').hidden = path.scrollWidth <= path.clientWidth + 1;
     };
 
     const boxes = {};

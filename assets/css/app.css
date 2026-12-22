@@ -649,6 +649,19 @@ legend { width: 100%; margin-bottom: 12px; padding: 0 0 6px; border-bottom: 2px 
 .path small { color: var(--gold-ink); font-weight: 600; }
 .path-step { display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 11px; }
 .path-step::after { content: '→'; font-size: 16px; line-height: 1; }
+.path-hint { margin: -6px 0 8px; color: var(--muted); font-size: 12px; text-align: center; }
+
+/* Ponsel: jalur satu baris yang bisa digeser, bukan dipecah ke banyak baris. */
+@media (max-width: 760px) {
+    .path { flex-wrap: nowrap; justify-content: flex-start; margin: 0 -16px; padding: 4px 16px 10px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent); }
+    .path::-webkit-scrollbar { display: none; }
+    .path > li { flex: none; scroll-snap-align: center; }
+    .path > li:first-child { margin-left: auto; }  /* terpusat bila muat, rata kiri bila harus digeser */
+    .path > li:last-child { margin-right: auto; }
+    .path button { width: 104px; min-width: 0; }
+    .path button span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+}
 
 /* ---------- Notifikasi ---------- */
 
