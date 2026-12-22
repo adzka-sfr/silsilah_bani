@@ -105,10 +105,10 @@ export class TreeView {
         this.apply();
     }
 
-    center(id, { pulse = true, offsetX = 0 } = {}) {
+    center(id, { pulse = true, offsetX = 0, minScale = 0.75 } = {}) {
         const card = this.world.querySelector(`.card[data-id="${id}"]:not([data-ref])`);
         if (!card) return false;
-        this.scale = Math.max(this.scale, 0.75);
+        this.scale = Math.max(this.scale, minScale);
         this.x = (this.viewport.clientWidth - offsetX) / 2 - (card.offsetLeft + CARD_W / 2) * this.scale;
         this.y = this.viewport.clientHeight / 2 - (card.offsetTop + CARD_H / 2) * this.scale;
         this.animate();

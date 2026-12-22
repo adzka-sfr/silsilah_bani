@@ -128,10 +128,24 @@ function ensureVisible(id) {
     drawTree();
 }
 
+const isPhone = () => window.innerWidth <= 760;
+const PHONE_ZOOM = 0.9; // pencarian di ponsel memperbesar sedikit lebih dekat agar jelas siapa yang dituju
+
 function showInTree(id) {
-    selected = id;
     go('pohon');
     ensureVisible(id);
+    if (isPhone()) {
+        // Di ponsel panel detail menutup sekitar 80% layar dan akan menyembunyikan kartu yang baru dicari.
+        // Jadi pohon difokuskan dulu (kartu disorot dan diperbesar); detail terbuka saat kartunya diketuk.
+        closeDrawer();
+        selected = id;
+        tree.highlight(id);
+        tree.center(id, { minScale: PHONE_ZOOM });
+        // Papan ketik yang menutup bisa mengubah tinggi layar; pusatkan sekali lagi setelah layar stabil.
+        setTimeout(() => { if (selected === id && view === 'pohon') tree.center(id, { pulse: false, minScale: PHONE_ZOOM }); }, 350);
+        return;
+    }
+    selected = id;
     openPerson(id);
     tree.center(id, { offsetX: drawerWidth() });
 }
